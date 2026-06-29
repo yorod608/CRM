@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bon de Commande NEOFARM</title>
+  <style>
+    :root {
+      --ink:#1a2820; --ink-soft:#4a5550; --line:#d4d0c8; --line-soft:#e8e4dc;
+      --paper:#fdfcfa; --paper-2:#f5f2ec; --accent:#1f5e3a; --warn:#a45c00;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;padding:0;background:var(--paper-2);color:var(--ink);
+      font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;line-height:1.5}
+
+    /* Barre d'outils non imprimée */
+    .toolbar{position:sticky;top:0;background:var(--paper);border-bottom:1px solid var(--line);
+      padding:12px 24px;display:flex;gap:14px;align-items:center;z-index:10;flex-wrap:wrap}
+    .toolbar select{padding:8px 12px;border:1px solid var(--line);border-radius:4px;
+      background:var(--paper);font-size:13px;font-family:inherit;min-width:280px}
+    .toolbar button{padding:9px 18px;background:var(--accent);color:#fff;border:0;
+      border-radius:4px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
+    .toolbar button:hover{filter:brightness(1.1)}
+    .toolbar button.secondary{background:transparent;color:var(--ink);border:1px solid var(--line)}
+    .toolbar .hint{color:var(--ink-soft);font-size:12px;margin-left:auto}
+
+    /* Page A4 imprimable */
+    .page{
+      max-width:210mm; min-height:297mm; margin:24px auto; padding:18mm 16mm;
+      background:#fff; box-shadow:0 4px 20px rgba(0,0,0,0.08);
+      position:relative;
+    }
+    .header{display:flex;justify-content:space-between;align-items:flex-start;
+      padding-bottom:14px;border-bottom:2px solid var(--accent);margin-bottom:18px}
+    .brand{font-family:Georgia,'Times New Roman',serif}
+    .brand .logo{font-size:28px;font-weight:700;color:var(--accent);letter-spacing:-0.02em;line-height:1}
+    .brand .tag{font-size:11px;color:var(--ink-soft);margin-top:4px;letter-spacing:0.08em;text-transform:uppercase}
+    .doc-info{text-align:right}
+    .doc-info .title{font-size:18px;font-weight:600;font-family:Georgia,serif;color:var(--accent)}
+    .doc-info .ref{font-size:14px;font-weight:600;margin-top:6px;letter-spacing:0.04em}
+    .doc-info .date{font-size:12px;color:var(--ink-soft);margin-top:3px}
+    .doc-info .statut-badge{display:inline-block;padding:3px 10px;border-radius:3px;font-size:11px;
+      font-weight:600;margin-top:6px;text-transform:uppercase;letter-spacing:0.04em}
+    .statut-confirme{background:#dcf2e6;color:#1b5e20}
+    .statut-attente{background:#fef3c7;color:#a45c00}
+    .statut-livre{background:#dcf2e6;color:#1b5e20}
+    .statut-annule{background:#fde2e0;color:#b3261e}
+
+    .section{margin-bottom:16px}
+    .section-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;
+      color:var(--accent);padding-bottom:5px;border-bottom:1px solid var(--line);margin-bottom:10px}
+    .two-col{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+    .field{margin-bottom:6px}
+    .field label{display:block;font-size:10px;color:var(--ink-soft);text-transform:uppercase;
+      letter-spacing:0.06em;margin-bottom:2px}
+    .field .v{font-size:13px;font-weight:500}
+
+    table.items{width:100%;border-collapse:collapse;margin-top:6px}
+    table.items th{background:var(--paper-2);color:var(--ink);font-size:10px;text-transform:uppercase;
+      letter-spacing:0.08em;font-weight:600;padding:9px 10px;text-align:left;border-bottom:1px solid var(--line)}
+    table.items th.r,table.items td.r{text-align:right}
+    table.items td{padding:11px 10px;border-bottom:1px solid var(--line-soft);font-size:13px}
+    table.items tfoot td{padding:7px 10px;font-size:13px}
+    table.items tfoot tr.total td{border-top:2px solid var(--ink);font-weight:700;font-size:15px;padding-top:10px}
+
+    .totals-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+    .totals-grid .box{border:1px solid var(--line);border-radius:4px;padding:11px 13px}
+    .totals-grid .box.acompte{background:#fef3c7;border-color:var(--warn)}
+    .totals-grid .box.solde{background:var(--paper-2)}
+    .totals-grid .box.total{background:#dcf2e6;border-color:var(--accent)}
+    .totals-grid .box b{display:block;font-size:10px;text-transform:uppercase;letter-spacing:0.06em;color:var(--ink-soft);margin-bottom:3px;font-weight:600}
+    .totals-grid .box span{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+    .totals-grid .box.acompte span{color:var(--warn)}
+    .totals-grid .box.total span{color:var(--accent)}
+
+    .signatures{margin-top:30px;display:grid;grid-template-columns:1fr 1fr;gap:30px}
+    .sig-box{border-top:1px solid var(--ink);padding-top:8px}
+    .sig-box .label{font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:var(--ink-soft);font-weight:600}
+    .sig-box .name{font-size:13px;font-weight:600;margin-top:14px}
+    .sig-box .hint{font-size:10px;color:var(--ink-soft);margin-top:4px;font-style:italic}
+
+    .footer{position:absolute;bottom:14mm;left:16mm;right:16mm;padding-top:10px;
+      border-top:1px solid var(--line-soft);font-size:10px;color:var(--ink-soft);
+      display:flex;justify-content:space-between}
+
+    .empty{text-align:center;padding:80px 20px;color:var(--ink-soft);font-size:14px}
+
+    @media print {
+      body{background:#fff;font-size:11pt}
+      .toolbar{display:none}
+      .page{margin:0;box-shadow:none;max-width:none;width:100%;min-height:auto;padding:14mm 14mm}
+      @page{size:A4;margin:0}
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <select id="select-bon"><option value="">— Sélectionner un bon —</option></select>
+    <button id="print" type="button">Imprimer / Export PDF</button>
+    <button class="secondary" id="download" type="button">Télécharger HTML</button>
+    <span class="hint">Astuce : utiliser « Enregistrer au format PDF » dans la boîte d'impression.</span>
+  </div>
+
+  <div id="content">
+    <div class="empty">Sélectionnez un bon dans la liste ci-dessus pour afficher l'aperçu.</div>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const fmt = v => new Intl.NumberFormat('fr-FR').format(Math.round(Number(v||0))) + ' F CFA';
+    const esc = s => { const d=document.createElement('div'); d.textContent=s==null?'':String(s); return d.innerHTML; };
+    const fmtDate = d => d ? new Date(d).toLocaleDateString('fr-FR',{year:'numeric',month:'long',day:'2-digit'}) : '—';
+    const fmtDateShort = d => d ? new Date(d).toLocaleDateString('fr-FR') : '—';
+
+    const statutClass = {'En attente':'statut-attente','Confirmé':'statut-confirme','Livré':'statut-livre','Annulé':'statut-annule'};
+
+    async function loadList(){
+      const r = await window.agentdb.executeQuery('list_bons', {});
+      const sel = $('select-bon');
+      r.rows.forEach(b => {
+        const o = document.createElement('option');
+        o.value = b.id;
+        o.textContent = b.reference + ' — ' + b.client + ' — ' + fmt(b.total_ttc);
+        sel.appendChild(o);
+      });
+      return r.rows;
+    }
+
+    function parseJSON(v, def){
+      if (v == null) return def;
+      if (typeof v === 'string') { try { return JSON.parse(v); } catch(e){ return def; } }
+      return v;
+    }
+    function render(b){
+      if (!b) {
+        $('content').innerHTML = '<div class="empty">Bon introuvable.</div>';
+        return;
+      }
+      const paiements = parseJSON(b.paiements, []) || [];
+      const liv = parseJSON(b.livraison, {}) || {};
+      const acompte = paiements.find(p=>p.type==='Acompte') || { montant: Number(b.total_ttc)*0.5 };
+      const solde = paiements.find(p=>p.type==='Solde') || { montant: Number(b.total_ttc)*0.5 };
+      const statutCls = statutClass[b.statut] || 'statut-attente';
+
+      $('content').innerHTML = `
+      <div class="page" id="printable">
+        <div class="header">
+          <div class="brand">
+            <div class="logo">NEOFARM</div>
+            <div class="tag">Agriculture · Sénégal</div>
+          </div>
+          <div class="doc-info">
+            <div class="title">Bon de Pré-commande</div>
+            <div class="ref">N° ${esc(b.reference)}</div>
+            <div class="date">Signé le ${fmtDate(b.date_signature)}</div>
+            <span class="statut-badge ${statutCls}">${esc(b.statut)}</span>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">Client / Producteur</div>
+          <div class="two-col">
+            <div>
+              <div class="field"><label>Nom complet</label><div class="v">${esc(b.client_nom)}</div></div>
+              <div class="field"><label>Téléphone</label><div class="v">${esc(b.client_tel||'—')}</div></div>
+              <div class="field"><label>Localité / Village</label><div class="v">${esc(b.client_localite||'—')}</div></div>
+            </div>
+            <div>
+              <div class="field"><label>Région</label><div class="v">${esc(b.client_region||'—')}</div></div>
+              <div class="field"><label>Type de culture</label><div class="v">${esc(b.type_culture||'—')}</div></div>
+              <div class="field"><label>Surface cultivée</label><div class="v">${b.surface_cultivee_ha? esc(b.surface_cultivee_ha)+' ha' : '—'}</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">Articles</div>
+          <table class="items">
+            <thead>
+              <tr>
+                <th>Désignation</th>
+                <th class="r">Quantité</th>
+                <th class="r">Prix unit.</th>
+                <th class="r">Montant</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>${esc(b.type_culture||'Intrant agricole')} — Sacs 25 kg</td>
+                <td class="r">${esc(b.quantite_sacs)} sacs</td>
+                <td class="r">${fmt(b.prix_unitaire)}</td>
+                <td class="r"><b>${fmt(b.montant)}</b></td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="3" class="r">Sous-total</td>
+                <td class="r">${fmt(b.montant)}</td>
+              </tr>
+              ${Number(b.remise_ambassadeur||0)>0 ? `<tr>
+                <td colspan="3" class="r">Remise ambassadeur</td>
+                <td class="r">− ${fmt(b.remise_ambassadeur)}</td>
+              </tr>` : ''}
+              <tr class="total">
+                <td colspan="3" class="r">Total TTC</td>
+                <td class="r">${fmt(b.total_ttc)}</td>
+              </tr>
+            </tfoot>
+          </table>
+
+          <div class="totals-grid">
+            <div class="box acompte">
+              <b>Acompte 50% ${acompte.statut ? '· '+esc(acompte.statut) : ''}</b>
+              <span>${fmt(acompte.montant)}</span>
+              ${acompte.echeance ? `<div style="font-size:10px;color:var(--ink-soft);margin-top:3px">Échéance: ${fmtDateShort(acompte.echeance)}</div>` : ''}
+            </div>
+            <div class="box solde">
+              <b>Solde à la livraison ${solde.statut ? '· '+esc(solde.statut) : ''}</b>
+              <span>${fmt(solde.montant)}</span>
+              ${solde.echeance ? `<div style="font-size:10px;color:var(--ink-soft);margin-top:3px">Échéance: ${fmtDateShort(solde.echeance)}</div>` : ''}
+            </div>
+            <div class="box total">
+              <b>Total dû</b>
+              <span>${fmt(b.total_ttc)}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">Modalités</div>
+          <div class="two-col">
+            <div>
+              <div class="field"><label>Modalité de paiement</label><div class="v">${esc(b.modalite_paiement||'—')}</div></div>
+              <div class="field"><label>Lieu de livraison</label><div class="v">${esc(liv.lieu_livraison||'—')}</div></div>
+              <div class="field"><label>Mode de livraison</label><div class="v">${esc(liv.mode_livraison||'—')}</div></div>
+            </div>
+            <div>
+              <div class="field"><label>Date de livraison prévue</label><div class="v">${fmtDate(liv.date_prevue)}</div></div>
+              <div class="field"><label>Ambassadeur (agent terrain)</label><div class="v">${esc(b.ambassadeur_nom||'—')}${b.ambassadeur_tel? ' · '+esc(b.ambassadeur_tel):''}</div></div>
+              ${b.remarques ? `<div class="field"><label>Remarques</label><div class="v">${esc(b.remarques)}</div></div>` : ''}
+            </div>
+          </div>
+          ${b.commentaires ? `<div class="field" style="margin-top:8px"><label>Commentaires</label><div class="v">${esc(b.commentaires)}</div></div>` : ''}
+        </div>
+
+        <div class="signatures">
+          <div class="sig-box">
+            <div class="label">Signature du client</div>
+            <div class="name">${esc(b.client_nom)}</div>
+            <div class="hint">Bon pour accord, lu et approuvé.</div>
+          </div>
+          <div class="sig-box">
+            <div class="label">Signature de l'ambassadeur</div>
+            <div class="name">${esc(b.signataire_ambassadeur || b.ambassadeur_nom || '—')}</div>
+            <div class="hint">Fait à ${esc(b.client_localite||'—')}, le ${fmtDate(b.date_signature)}.</div>
+          </div>
+        </div>
+
+        <div class="footer">
+          <span>NEOFARM · Réf. ${esc(b.reference)}</span>
+          <span>Document généré le ${new Date().toLocaleDateString('fr-FR')}</span>
+        </div>
+      </div>`;
+    }
+
+    async function load(id){
+      if (!id) { $('content').innerHTML='<div class="empty">Sélectionnez un bon dans la liste ci-dessus pour afficher l\'aperçu.</div>'; return; }
+      try {
+        const r = await window.agentdb.executeQuery('bon_detail', { bon_id: Number(id) });
+        render(r.rows[0]);
+        console.log('[render] done');
+      } catch (e) {
+        console.error('[error]', e.message);
+        $('content').innerHTML = '<div class="empty">Erreur: '+esc(e.message)+'</div>';
+      }
+    }
+
+    async function init(){
+      console.log('[init] starting');
+      try {
+        const bons = await loadList();
+        $('select-bon').addEventListener('change', e => load(e.target.value));
+        $('print').addEventListener('click', () => window.print());
+        $('download').addEventListener('click', () => {
+          const node = document.getElementById('printable');
+          if (!node) return alert('Sélectionnez d\'abord un bon.');
+          const ref = $('select-bon').selectedOptions[0]?.text.split('—')[0].trim() || 'bon';
+          const html = '<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>'+ref+'</title>' +
+            '<style>'+document.querySelector('style').textContent+'</style></head><body>'+node.outerHTML+'</body></html>';
+          const blob = new Blob([html], {type:'text/html'});
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob); a.download = ref+'.html'; a.click();
+          URL.revokeObjectURL(a.href);
+        });
+        // Auto-charger le premier
+        if (bons.length) { $('select-bon').value = bons[0].id; load(bons[0].id); }
+      } catch (e) {
+        console.error('[error]', e.message);
+        $('content').innerHTML = '<div class="empty">Erreur: '+esc(e.message)+'</div>';
+      }
+    }
+    init();
+  </script>
+</body>
+</html>

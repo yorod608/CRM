@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nouveau Bon de Pré-commande</title>
+  <style>
+    :root {
+      --bg: #f7f5f1; --bg-card:#ffffff; --text:#1a1a1a; --text-muted:#6b6b6b;
+      --border:#e8e4dc; --accent:#2f6f4e; --accent-soft:#e8f1ec;
+      --danger:#b3261e; --warn:#a45c00; --warn-soft:#fef3c7;
+      --radius:10px; --shadow:0 1px 3px rgba(0,0,0,0.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#161513; --bg-card:#1f1e1c; --text:#ececea; --text-muted:#9a9893;
+        --border:#2e2c28; --accent:#5fb487; --accent-soft:#1d2b24; --warn-soft:#3a2f15; }
+    }
+    *{box-sizing:border-box}
+    body{margin:0;padding:24px;background:var(--bg);color:var(--text);
+      font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px}
+    .wrap{max-width:980px;margin:0 auto}
+    h1{font-size:22px;margin:0 0 4px;font-weight:600}
+    .sub{color:var(--text-muted);margin-bottom:20px}
+    .card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);
+      padding:20px;box-shadow:var(--shadow);margin-bottom:16px}
+    .card h2{font-size:13px;font-weight:600;margin:0 0 14px;text-transform:uppercase;
+      letter-spacing:0.05em;color:var(--text-muted);display:flex;align-items:center;gap:8px}
+    .card h2 .num{display:inline-flex;width:22px;height:22px;border-radius:50%;
+      background:var(--accent);color:#fff;font-size:11px;align-items:center;justify-content:center;font-weight:700}
+    .grid{display:grid;gap:14px;grid-template-columns:1fr 1fr}
+    .grid-3{grid-template-columns:1fr 1fr 1fr}
+    @media (max-width:640px){.grid,.grid-3{grid-template-columns:1fr}}
+    label{display:block;font-size:12px;color:var(--text-muted);margin-bottom:4px;font-weight:500}
+    label .req{color:var(--danger)}
+    input,select,textarea{width:100%;padding:9px 11px;font-size:14px;background:var(--bg);
+      color:var(--text);border:1px solid var(--border);border-radius:6px;font-family:inherit;transition:border-color 0.15s}
+    input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:var(--accent)}
+    input.invalid,select.invalid{border-color:var(--danger);background:#fff5f5}
+    @media (prefers-color-scheme:dark){input.invalid,select.invalid{background:#3a1715}}
+    .err{display:none;color:var(--danger);font-size:12px;margin-top:4px}
+    .err.show{display:block}
+    .hint{color:var(--text-muted);font-size:11px;margin-top:4px}
+    textarea{min-height:60px;resize:vertical}
+    .checkbox{display:flex;align-items:center;gap:8px;padding-top:22px}
+    .checkbox input{width:auto}
+    .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+    button{padding:10px 18px;font-size:14px;font-weight:500;border:1px solid var(--border);
+      border-radius:6px;cursor:pointer;background:var(--bg-card);color:var(--text)}
+    button.primary{background:var(--accent);color:white;border-color:var(--accent)}
+    button.primary:hover{filter:brightness(1.05)}
+    button:disabled{opacity:0.5;cursor:not-allowed}
+    .summary{background:var(--accent-soft);border:1px solid var(--border);
+      border-radius:6px;padding:14px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+    .summary div b{display:block;font-size:11px;color:var(--text-muted);text-transform:uppercase;
+      letter-spacing:0.04em;font-weight:500;margin-bottom:2px}
+    .summary div span{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+    .summary div .comm{color:var(--accent);font-size:13px}
+    @media (max-width:640px){.summary{grid-template-columns:1fr 1fr}}
+    .alert{padding:11px 14px;border-radius:6px;margin-bottom:14px;font-size:13px}
+    .alert.success{background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent)}
+    .alert.error{background:#fdecea;color:var(--danger);border:1px solid var(--danger)}
+    @media (prefers-color-scheme:dark){.alert.error{background:#3a1715}}
+    .warn-box{background:var(--warn-soft);border-left:3px solid var(--warn);padding:10px 12px;
+      border-radius:4px;font-size:12px;color:var(--text);margin-top:10px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Nouveau Bon de Pré-commande</h1>
+    <div class="sub">Validation complète. Crée client + bon + paiements + livraison + commission en une soumission.</div>
+
+    <div id="alert" style="display:none"></div>
+
+    <form id="form" onsubmit="return false" novalidate>
+      <div class="card">
+        <h2><span class="num">1</span>Référence & Ambassadeur</h2>
+        <div class="grid">
+          <div>
+            <label>Référence du bon <span class="req">*</span></label>
+            <input id="reference" required pattern="^NF-AMB-\d{4}-\d{3}$" placeholder="NF-AMB-2026-001">
+            <div class="err" id="err-reference"></div>
+            <div class="hint">Format : NF-AMB-AAAA-NNN</div>
+          </div>
+          <div>
+            <label>Ambassadeur (agent terrain)</label>
+            <select id="ambassadeur_id"><option value="">—</option></select>
+            <div class="hint">La commission sera calculée automatiquement.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span class="num">2</span>Client / Producteur</h2>
+        <div class="grid">
+          <div>
+            <label>Nom complet <span class="req">*</span></label>
+            <input id="nom_complet" required minlength="3" maxlength="100">
+            <div class="err" id="err-nom_complet"></div>
+          </div>
+          <div>
+            <label>Téléphone <span class="req">*</span></label>
+            <input id="telephone" required placeholder="77 000 00 00" maxlength="20">
+            <div class="err" id="err-telephone"></div>
+            <div class="hint">Format sénégalais : 9 chiffres (77/78/76/70/75/33).</div>
+          </div>
+          <div>
+            <label>Localité / Village <span class="req">*</span></label>
+            <input id="localite" required>
+            <div class="err" id="err-localite"></div>
+          </div>
+          <div>
+            <label>Région <span class="req">*</span></label>
+            <input id="region" required list="regions-list">
+            <datalist id="regions-list">
+              <option value="Dakar"><option value="Thiès"><option value="Fatick"><option value="Kaolack">
+              <option value="Diourbel"><option value="Louga"><option value="Saint-Louis"><option value="Matam">
+              <option value="Tambacounda"><option value="Kédougou"><option value="Kolda"><option value="Sédhiou">
+              <option value="Ziguinchor"><option value="Kaffrine">
+            </datalist>
+            <div class="err" id="err-region"></div>
+          </div>
+          <div>
+            <label>Type de culture <span class="req">*</span></label>
+            <input id="type_culture" required list="cultures-list" placeholder="Poivron, Maraichage…">
+            <datalist id="cultures-list">
+              <option value="Poivron"><option value="Maraichage"><option value="Tomate"><option value="Oignon">
+              <option value="Mil"><option value="Arachide"><option value="Riz"><option value="Manioc">
+            </datalist>
+            <div class="err" id="err-type_culture"></div>
+          </div>
+          <div>
+            <label>Surface cultivée (ha)</label>
+            <input id="surface_cultivee_ha" type="number" step="0.1" min="0" max="10000" placeholder="2.0">
+            <div class="err" id="err-surface_cultivee_ha"></div>
+          </div>
+          <div class="checkbox">
+            <input id="cartographie_analyse_sol" type="checkbox">
+            <label for="cartographie_analyse_sol" style="margin:0">Cartographie / analyse sol réalisée</label>
+          </div>
+          <div>
+            <label>Notes client</label>
+            <input id="client_notes" placeholder="Ex: à programmer">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span class="num">3</span>Commande</h2>
+        <div class="grid-3">
+          <div>
+            <label>Prix unitaire (F CFA) <span class="req">*</span></label>
+            <input id="prix_unitaire" type="number" min="1" max="10000000" value="7000" required>
+            <div class="err" id="err-prix_unitaire"></div>
+          </div>
+          <div>
+            <label>Quantité (sacs 25kg) <span class="req">*</span></label>
+            <input id="quantite_sacs" type="number" min="1" max="100000" value="1" required>
+            <div class="err" id="err-quantite_sacs"></div>
+          </div>
+          <div>
+            <label>Remise ambassadeur (F CFA)</label>
+            <input id="remise" type="number" min="0" value="0">
+            <div class="err" id="err-remise"></div>
+            <div class="hint">Doit être ≤ au montant.</div>
+          </div>
+        </div>
+        <div class="summary">
+          <div><b>Montant brut</b><span id="s-montant">0 F</span></div>
+          <div><b>Total TTC</b><span id="s-ttc">0 F</span></div>
+          <div><b>Acompte 50%</b><span id="s-acompte">0 F</span></div>
+          <div><b>Commission</b><span class="comm" id="s-comm">— F</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span class="num">4</span>Paiement</h2>
+        <div class="grid">
+          <div>
+            <label>Date signature <span class="req">*</span></label>
+            <input id="date_signature" type="date" required>
+            <div class="err" id="err-date_signature"></div>
+          </div>
+          <div>
+            <label>Signataire</label>
+            <input id="signataire_ambassadeur">
+          </div>
+          <div>
+            <label>Modalité de paiement <span class="req">*</span></label>
+            <input id="modalite_paiement" required value="Acompte 50% + solde à la livraison">
+            <div class="err" id="err-modalite_paiement"></div>
+          </div>
+          <div>
+            <label>Statut du bon <span class="req">*</span></label>
+            <select id="statut" required>
+              <option value="En attente">En attente</option>
+              <option value="Confirmé" selected>Confirmé</option>
+              <option value="Livré">Livré</option>
+              <option value="Annulé">Annulé</option>
+            </select>
+          </div>
+          <div>
+            <label>Échéance acompte</label>
+            <input id="echeance_acompte" type="date">
+            <div class="hint">Par défaut : signature + 7 jours.</div>
+          </div>
+          <div>
+            <label>Échéance solde</label>
+            <input id="echeance_solde" type="date">
+            <div class="hint">Par défaut : date de livraison prévue.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span class="num">5</span>Livraison</h2>
+        <div class="grid">
+          <div>
+            <label>Lieu de livraison <span class="req">*</span></label>
+            <input id="lieu_livraison" required>
+            <div class="err" id="err-lieu_livraison"></div>
+          </div>
+          <div>
+            <label>Mode de livraison</label>
+            <input id="mode_livraison" placeholder="Ex: Départ lundi 29 juin">
+          </div>
+          <div>
+            <label>Date de livraison prévue <span class="req">*</span></label>
+            <input id="date_prevue" type="date" required>
+            <div class="err" id="err-date_prevue"></div>
+            <div class="hint">Doit être ≥ date de signature.</div>
+          </div>
+          <div>
+            <label>Remarques</label>
+            <input id="remarques">
+          </div>
+          <div style="grid-column:1/-1">
+            <label>Commentaires</label>
+            <textarea id="commentaires"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="button" id="reset">Réinitialiser</button>
+        <button type="submit" id="submit" class="primary">Enregistrer le bon</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const fmt = v => new Intl.NumberFormat('fr-FR').format(Math.round(Number(v||0))) + ' F';
+
+    function showAlert(msg, kind){
+      const el = $('alert');
+      el.className = 'alert ' + kind;
+      el.textContent = msg;
+      el.style.display = 'block';
+      if (kind === 'success') setTimeout(()=>{ el.style.display='none'; }, 8000);
+      window.scrollTo({ top:0, behavior:'smooth' });
+    }
+
+    function setError(id, msg){
+      const inp = $(id), err = $('err-'+id);
+      if (msg) { inp.classList.add('invalid'); if(err){err.textContent=msg; err.classList.add('show');} return false; }
+      inp.classList.remove('invalid'); if(err){err.classList.remove('show'); err.textContent='';} return true;
+    }
+
+    // --- Validators ---
+    function validatePhone(s){
+      const digits = s.replace(/\D/g,'');
+      if (digits.length !== 9) return 'Numéro à 9 chiffres requis.';
+      if (!/^(33|7[05678])/.test(digits)) return 'Préfixe sénégalais attendu (33/70/75/76/77/78).';
+      return null;
+    }
+    function validateReference(s){
+      if (!s.trim()) return 'Référence obligatoire.';
+      if (!/^NF-AMB-\d{4}-\d{3}$/.test(s.trim())) return 'Format attendu : NF-AMB-AAAA-NNN.';
+      return null;
+    }
+    function validateRequired(s, label){ return s.trim() ? null : (label||'Champ obligatoire')+' obligatoire.'; }
+    function validateNumber(v, opt){
+      const n = Number(v);
+      if (v === '' || isNaN(n)) return 'Nombre requis.';
+      if (opt && opt.min !== undefined && n < opt.min) return 'Doit être ≥ '+opt.min+'.';
+      if (opt && opt.max !== undefined && n > opt.max) return 'Doit être ≤ '+opt.max+'.';
+      return null;
+    }
+
+    let currentAmbTaux = null;
+
+    function updateTotals(){
+      const prix = Number($('prix_unitaire').value) || 0;
+      const qte = Number($('quantite_sacs').value) || 0;
+      const remise = Number($('remise').value) || 0;
+      const montant = prix * qte;
+      const ttc = Math.max(0, montant - remise);
+      $('s-montant').textContent = fmt(montant);
+      $('s-ttc').textContent = fmt(ttc);
+      $('s-acompte').textContent = fmt(ttc * 0.5);
+      $('s-comm').textContent = currentAmbTaux != null ? fmt(ttc * currentAmbTaux / 100) + ' ('+currentAmbTaux+'%)' : '— F';
+    }
+
+    function updateEcheances(){
+      const sig = $('date_signature').value;
+      const liv = $('date_prevue').value;
+      if (sig && !$('echeance_acompte').dataset.touched) {
+        const d = new Date(sig); d.setDate(d.getDate()+7);
+        $('echeance_acompte').value = d.toISOString().slice(0,10);
+      }
+      if (liv && !$('echeance_solde').dataset.touched) {
+        $('echeance_solde').value = liv;
+      }
+    }
+
+    ['prix_unitaire','quantite_sacs','remise'].forEach(id => $(id).addEventListener('input', ()=>{ updateTotals(); validateField(id); }));
+    ['date_signature','date_prevue'].forEach(id => $(id).addEventListener('change', updateEcheances));
+    $('echeance_acompte').addEventListener('input', e => e.target.dataset.touched='1');
+    $('echeance_solde').addEventListener('input', e => e.target.dataset.touched='1');
+
+    $('ambassadeur_id').addEventListener('change', e => {
+      const opt = e.target.options[e.target.selectedIndex];
+      currentAmbTaux = opt && opt.dataset.taux ? Number(opt.dataset.taux) : null;
+      updateTotals();
+    });
+
+    async function checkReferenceUnique(ref){
+      try {
+        const r = await window.agentdb.executeQuery('check_reference', { reference: ref });
+        return r.row_count > 0;
+      } catch (e) { return false; }
+    }
+
+    function validateField(id){
+      const v = $(id).value;
+      let err = null;
+      switch(id){
+        case 'reference': err = validateReference(v); break;
+        case 'telephone': err = validatePhone(v); break;
+        case 'nom_complet': err = v.trim().length < 3 ? 'Au moins 3 caractères.' : null; break;
+        case 'localite':
+        case 'region':
+        case 'type_culture':
+        case 'lieu_livraison':
+        case 'modalite_paiement':
+          err = validateRequired(v, $(id).previousElementSibling?.textContent.replace('*','').trim() || 'Champ'); break;
+        case 'prix_unitaire': err = validateNumber(v,{min:1,max:10000000}); break;
+        case 'quantite_sacs': err = validateNumber(v,{min:1,max:100000}); break;
+        case 'remise': {
+          const r = Number(v||0), m = Number($('prix_unitaire').value||0) * Number($('quantite_sacs').value||0);
+          if (v !== '' && (isNaN(r) || r < 0)) err = 'Nombre positif.';
+          else if (r > m) err = 'La remise dépasse le montant brut ('+fmt(m)+').';
+          break;
+        }
+        case 'surface_cultivee_ha':
+          if (v && (Number(v) < 0 || Number(v) > 10000)) err = 'Surface entre 0 et 10000 ha.';
+          break;
+        case 'date_signature': err = v ? null : 'Date obligatoire.'; break;
+        case 'date_prevue': {
+          const sig = $('date_signature').value;
+          if (!v) err = 'Date obligatoire.';
+          else if (sig && new Date(v) < new Date(sig)) err = 'Doit être ≥ date de signature.';
+          break;
+        }
+      }
+      return setError(id, err);
+    }
+
+    ['reference','telephone','nom_complet','localite','region','type_culture',
+     'surface_cultivee_ha','date_signature','date_prevue','lieu_livraison','modalite_paiement']
+     .forEach(id => $(id).addEventListener('blur', ()=>validateField(id)));
+
+    async function init(){
+      console.log('[init] starting');
+      try {
+        const [amb, ref] = await Promise.all([
+          window.agentdb.executeQuery('list_ambassadeurs', {}),
+          window.agentdb.executeQuery('next_reference', {}),
+        ]);
+        const sel = $('ambassadeur_id');
+        // Charger aussi le taux pour chaque ambassadeur
+        const detail = await window.agentdb.executeQuery('list_ambassadeurs_detail', {}).catch(()=>null);
+        amb.rows.forEach(a => {
+          const o = document.createElement('option');
+          o.value = a.id; o.textContent = a.nom;
+          if (detail && detail.rows) {
+            const d = detail.rows.find(x=>x.id===a.id);
+            if (d && d.taux_commission != null) o.dataset.taux = d.taux_commission;
+          }
+          sel.appendChild(o);
+        });
+        if (amb.rows.length === 1) {
+          sel.value = amb.rows[0].id;
+          sel.dispatchEvent(new Event('change'));
+        }
+        $('reference').value = ref.rows[0]?.suggestion || '';
+        $('date_signature').value = new Date().toISOString().slice(0,10);
+        updateEcheances();
+        updateTotals();
+        console.log('[render] done');
+      } catch (e) {
+        console.error('[error]', e.message);
+        showAlert('Erreur de chargement: ' + e.message, 'error');
+      }
+    }
+
+    $('reset').addEventListener('click', async () => {
+      $('form').reset();
+      document.querySelectorAll('.invalid').forEach(el=>el.classList.remove('invalid'));
+      document.querySelectorAll('.err.show').forEach(el=>{el.classList.remove('show');el.textContent='';});
+      $('prix_unitaire').value=7000; $('quantite_sacs').value=1; $('remise').value=0;
+      $('modalite_paiement').value='Acompte 50% + solde à la livraison';
+      $('statut').value='Confirmé';
+      const r = await window.agentdb.executeQuery('next_reference', {});
+      $('reference').value = r.rows[0]?.suggestion || '';
+      $('date_signature').value = new Date().toISOString().slice(0,10);
+      delete $('echeance_acompte').dataset.touched;
+      delete $('echeance_solde').dataset.touched;
+      updateEcheances(); updateTotals();
+    });
+
+    $('form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const ids = ['reference','telephone','nom_complet','localite','region','type_culture',
+                   'surface_cultivee_ha','prix_unitaire','quantite_sacs','remise',
+                   'date_signature','date_prevue','lieu_livraison','modalite_paiement'];
+      let ok = true;
+      ids.forEach(id => { if (!validateField(id)) ok = false; });
+      if (!ok) { showAlert('Veuillez corriger les champs en rouge.', 'error'); return; }
+
+      // Référence unique
+      const ref = $('reference').value.trim();
+      const exists = await checkReferenceUnique(ref);
+      if (exists) { setError('reference', 'Référence déjà utilisée.'); showAlert('La référence "'+ref+'" existe déjà.', 'error'); return; }
+
+      const prix = Number($('prix_unitaire').value);
+      const qte = Number($('quantite_sacs').value);
+      const remise = Number($('remise').value)||0;
+      const ttc = Math.max(0, prix*qte - remise);
+      const ambId = $('ambassadeur_id').value ? Number($('ambassadeur_id').value) : null;
+      const dateSig = $('date_signature').value;
+
+      const btn = $('submit');
+      btn.disabled = true; btn.textContent = 'Enregistrement…';
+
+      try {
+        // 1. Client
+        const clientR = await window.agentdb.executeQuery('insert_client', {
+          nom_complet: $('nom_complet').value.trim(),
+          telephone: $('telephone').value.trim(),
+          localite: $('localite').value.trim(),
+          region: $('region').value.trim(),
+          type_culture: $('type_culture').value.trim(),
+          surface_cultivee_ha: $('surface_cultivee_ha').value ? Number($('surface_cultivee_ha').value) : null,
+          cartographie_analyse_sol: $('cartographie_analyse_sol').checked,
+          notes: $('client_notes').value.trim() || null,
+        });
+        const client_id = clientR.rows[0].id;
+
+        // 2. Bon
+        const bonR = await window.agentdb.executeQuery('insert_bon', {
+          reference: ref, client_id, ambassadeur_id: ambId,
+          prix_unitaire: prix, quantite_sacs: qte, total_ttc: ttc,
+          date_signature: dateSig,
+          signataire_ambassadeur: $('signataire_ambassadeur').value.trim() || null,
+          modalite_paiement: $('modalite_paiement').value.trim(),
+          remarques: $('remarques').value.trim() || null,
+          commentaires: $('commentaires').value.trim() || null,
+          statut: $('statut').value,
+        });
+        const bon_id = bonR.rows[0].id;
+
+        // 3. Paiements avec échéances
+        await window.agentdb.executeQuery('insert_paiement', {
+          bon_id, type_paiement:'Acompte', montant: ttc*0.5,
+          echeance: $('echeance_acompte').value || null,
+        });
+        await window.agentdb.executeQuery('insert_paiement', {
+          bon_id, type_paiement:'Solde', montant: ttc*0.5,
+          echeance: $('echeance_solde').value || null,
+        });
+
+        // 4. Livraison
+        await window.agentdb.executeQuery('insert_livraison', {
+          bon_id,
+          lieu_livraison: $('lieu_livraison').value.trim(),
+          mode_livraison: $('mode_livraison').value.trim() || null,
+          date_prevue: $('date_prevue').value,
+        });
+
+        // 5. Commission (si ambassadeur)
+        if (ambId) {
+          try {
+            await window.agentdb.executeQuery('insert_commission', {
+              bon_id, ambassadeur_id: ambId, base_ttc: ttc, date_sig: dateSig,
+            });
+          } catch (ce) { console.warn('[warn] commission', ce.message); }
+        }
+
+        showAlert('Bon ' + ref + ' enregistré. Total TTC: ' + fmt(ttc) + (ambId? ' · Commission: '+fmt(ttc*(currentAmbTaux||5)/100) : ''), 'success');
+
+        const nextR = await window.agentdb.executeQuery('next_reference', {});
+        $('form').reset();
+        document.querySelectorAll('.invalid').forEach(el=>el.classList.remove('invalid'));
+        document.querySelectorAll('.err.show').forEach(el=>{el.classList.remove('show');el.textContent='';});
+        $('prix_unitaire').value=7000; $('quantite_sacs').value=1; $('remise').value=0;
+        $('modalite_paiement').value='Acompte 50% + solde à la livraison';
+        $('statut').value='Confirmé';
+        $('reference').value = nextR.rows[0]?.suggestion || '';
+        $('date_signature').value = new Date().toISOString().slice(0,10);
+        delete $('echeance_acompte').dataset.touched;
+        delete $('echeance_solde').dataset.touched;
+        updateEcheances(); updateTotals();
+      } catch (err) {
+        console.error('[error]', err.message);
+        showAlert('Erreur: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false; btn.textContent = 'Enregistrer le bon';
+      }
+    });
+
+    init();
+  </script>
+</body>
+</html>

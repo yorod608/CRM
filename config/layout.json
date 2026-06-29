@@ -1,0 +1,80 @@
+{
+  "_comment": "Configuration de la mise en page du workspace AgentDB (sidebar, vues par table, badges colorés)",
+  "sidebar_items": [
+    { "type": "app", "id": "tableau-de-bord-neofarm" },
+    { "type": "app", "id": "suivi-des-commissions" },
+    { "type": "app", "id": "nouveau-bon-de-precommande" },
+    { "type": "app", "id": "bon-de-commande-pdf" },
+    { "type": "table", "id": "bons_precommande" },
+    { "type": "table", "id": "commissions" },
+    { "type": "table", "id": "clients" },
+    { "type": "table", "id": "paiements" },
+    { "type": "table", "id": "livraisons" },
+    { "type": "table", "id": "ambassadeurs" }
+  ],
+  "table_views": {
+    "bons_precommande": [
+      { "type": "builtin", "id": "table", "visible": true,
+        "config": { "hidden_fields": ["id", "created_at", "updated_at"], "sort": [{"field": "date_signature", "desc": true}] } },
+      { "type": "builtin", "id": "kanban", "visible": true,
+        "config": { "group_field": "statut", "card_fields": ["reference", "total_ttc", "quantite_sacs", "date_signature"] } },
+      { "type": "builtin", "id": "form", "visible": true }
+    ],
+    "commissions": [
+      { "type": "builtin", "id": "table", "visible": true,
+        "config": { "hidden_fields": ["id", "created_at", "updated_at"], "group_by": "statut", "sort": [{"field": "periode", "desc": true}] } },
+      { "type": "builtin", "id": "kanban", "visible": true,
+        "config": { "group_field": "statut", "card_fields": ["montant", "taux", "periode"] } }
+    ],
+    "paiements": [
+      { "type": "builtin", "id": "table", "visible": true,
+        "config": { "hidden_fields": ["id", "created_at"], "group_by": "statut" } },
+      { "type": "builtin", "id": "kanban", "visible": true,
+        "config": { "group_field": "statut", "card_fields": ["type_paiement", "montant", "date_paiement"] } }
+    ],
+    "livraisons": [
+      { "type": "builtin", "id": "table", "visible": true,
+        "config": { "hidden_fields": ["id", "created_at"], "sort": [{"field": "date_prevue", "desc": false}] } },
+      { "type": "builtin", "id": "kanban", "visible": true,
+        "config": { "group_field": "statut", "card_fields": ["lieu_livraison", "date_prevue"] } },
+      { "type": "builtin", "id": "calendar", "visible": true,
+        "config": { "date_field": "date_prevue", "title_field": "lieu_livraison" } }
+    ],
+    "clients": [
+      { "type": "builtin", "id": "table", "visible": true,
+        "config": { "hidden_fields": ["id", "created_at"], "group_by": "region" } },
+      { "type": "builtin", "id": "gallery", "visible": true,
+        "config": { "title_field": "nom_complet", "subtitle_field": "localite", "visible_fields": ["region", "type_culture", "telephone"] } }
+    ],
+    "ambassadeurs": [
+      { "type": "builtin", "id": "table", "visible": true,
+        "config": { "hidden_fields": ["id", "created_at"] } }
+    ]
+  },
+  "column_config": {
+    "bons_precommande.statut": {
+      "enum_colors": { "En attente": "#a45c00", "Confirmé": "#2f6f4e", "Livré": "#1b5e20", "Annulé": "#b3261e" },
+      "display_type": "badge"
+    },
+    "paiements.statut": {
+      "enum_colors": { "En attente": "#a45c00", "Payé": "#2f6f4e", "Annulé": "#b3261e" },
+      "display_type": "badge"
+    },
+    "paiements.type_paiement": {
+      "enum_colors": { "Acompte": "#3b82f6", "Solde": "#7c3aed", "Autre": "#9ca3af" },
+      "display_type": "badge"
+    },
+    "livraisons.statut": {
+      "enum_colors": { "Planifiée": "#6b7280", "En cours": "#3b82f6", "Livrée": "#2f6f4e", "Reportée": "#a45c00", "Annulée": "#b3261e" },
+      "display_type": "badge"
+    },
+    "commissions.statut": {
+      "enum_colors": { "À payer": "#a45c00", "Payée": "#2f6f4e", "Déduite": "#3b82f6", "Annulée": "#b3261e" },
+      "display_type": "badge"
+    },
+    "clients.cartographie_analyse_sol": {
+      "enum_colors": { "true": "#2f6f4e", "false": "#a45c00" },
+      "display_type": "badge"
+    }
+  }
+}

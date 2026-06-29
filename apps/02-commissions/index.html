@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html data-palette="evergreen" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Suivi des Commissions</title>
+  <style>
+    .toolbar { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin:16px 0 }
+    .toolbar .f { display:flex; flex-direction:column; gap:4px }
+    .toolbar label { font-size:11px; color:var(--ink-500); text-transform:uppercase; letter-spacing:0.04em }
+    .toolbar input, .toolbar select {
+      padding:7px 10px; border:1px solid var(--ink-100); border-radius:6px; background:var(--surface-0);
+      color:var(--ink-900); font-size:13px; font-family:inherit;
+    }
+    .btn { padding:8px 14px; border:1px solid var(--ink-100); border-radius:6px; background:var(--surface-0);
+           cursor:pointer; font-size:12px; color:var(--ink-700); font-family:inherit }
+    .btn:hover { background:var(--ink-50) }
+    .btn.primary { background:var(--brand-500); color:#fff; border-color:var(--brand-500) }
+    .action-btn { padding:4px 10px; font-size:11px; border:1px solid var(--ink-100); border-radius:4px;
+                  background:var(--surface-0); cursor:pointer; color:var(--ink-700); font-family:inherit; margin-right:4px }
+    .action-btn:hover { background:var(--brand-500); color:#fff; border-color:var(--brand-500) }
+  </style>
+</head>
+<body>
+  <div id="loading" class="gs-empty" style="min-height:60vh">Chargement…</div>
+  <div id="error" class="gs-empty" style="display:none;color:var(--danger-500)"></div>
+  <div class="gs-wrap dashboard" id="root" style="display:none">
+    <div class="gs-hero">
+      <div>
+        <div class="t-micro" style="margin-bottom:6px">NEOFARM · Rémunération des ambassadeurs</div>
+        <h1 class="t-h1" style="margin:0">Suivi des Commissions</h1>
+        <p class="t-body" style="margin:8px 0 0">Calcul automatique sur les bons signés. Filtrez par période et ambassadeur.</p>
+      </div>
+      <span class="gs-pill"><span class="dot"></span><span id="ts">—</span></span>
+    </div>
+
+    <div class="toolbar">
+      <div class="f"><label>Du</label><input type="month" id="from"></div>
+      <div class="f"><label>Au</label><input type="month" id="to"></div>
+      <div class="f"><label>Ambassadeur</label><select id="amb"><option value="">Tous</option></select></div>
+      <div class="f"><label>Statut</label><select id="stat">
+        <option value="">Tous</option>
+        <option value="À payer">À payer</option>
+        <option value="Payée">Payée</option>
+        <option value="Déduite">Déduite</option>
+        <option value="Annulée">Annulée</option>
+      </select></div>
+      <button class="btn" id="reset">Réinitialiser</button>
+    </div>
+
+    <div id="kpis"></div>
+    <div id="panels" style="margin-top:16px"></div>
+    <div id="detail" style="margin-top:16px"></div>
+  </div>
+  <script>
+    const g = window.gsDash;
+    const fmt = v => new Intl.NumberFormat('fr-FR').format(Math.round(Number(v||0))) + ' F';
+    const esc = s => { const d=document.createElement('div'); d.textContent=s==null?'':String(s); return d.innerHTML; };
+
+    function showError(msg){
+      document.getElementById('loading').style.display='none';
+      const e=document.getElementById('error'); e.replaceChildren();
+      const t=document.createElement('div'); t.textContent='Erreur: '+msg;
+      const b=document.createElement('button'); b.textContent='Réessayer'; b.onclick=()=>{ e.style.display='none'; load(); };
+      e.append(t,b); e.style.display='flex';
+    }
+
+    function getFilters(){
+      const from = document.getElementById('from').value;
+      const to = document.getElementById('to').value;
+      return {
+        from_date: from ? from+'-01' : null,
+        to_date: to ? to+'-01' : null,
+        ambassadeur_id: document.getElementById('amb').value ? Number(document.getElementById('amb').value) : null,
+        statut: document.getElementById('stat').value || null,
+      };
+    }
+
+    function statutTone(s){
+      return {'À payer':'warn','Payée':'success','Déduite':'brand','Annulée':'danger'}[s] || 'neutral';
+    }
+
+    function tableCard(title, sub, cols, rows, empty){
+      const head = cols.map(c=>`<th style="text-align:${c.align||'left'};padding:8px 10px;font-size:12px;color:var(--ink-500);font-weight:500;border-bottom:1px solid var(--ink-100)">${esc(c.label)}</th>`).join('');
+      const body = (rows&&rows.length) ? rows.map(r=>'<tr>'+cols.map(c=>{
+        const v=c.render?c.render(r):r[c.key];
+        return `<td style="padding:10px;font-size:13px;border-bottom:1px solid var(--ink-50);text-align:${c.align||'left'}">${c.html?v:esc(v==null?'':v)}</td>`;
+      }).join('')+'</tr>').join('') : `<tr><td colspan="${cols.length}" style="padding:20px;text-align:center;color:var(--ink-400);font-size:13px">${esc(empty||'Aucune donnée')}</td></tr>`;
+      return `<div class="gs-card"><div style="padding:16px 16px 8px"><div class="t-h3" style="margin:0">${esc(title)}</div>${sub?`<div class="t-small" style="color:var(--ink-500);margin-top:4px">${esc(sub)}</div>`:''}</div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div></div>`;
+    }
+
+    async function load(){
+      try {
+        const f = getFilters();
+        const [kpi, parAmb, parPer, det] = await Promise.all([
+          window.agentdb.executeQuery('commissions_kpis', { from_date:f.from_date, to_date:f.to_date, ambassadeur_id:f.ambassadeur_id }),
+          window.agentdb.executeQuery('commissions_par_ambassadeur', { from_date:f.from_date, to_date:f.to_date }),
+          window.agentdb.executeQuery('commissions_par_periode', { ambassadeur_id:f.ambassadeur_id }),
+          window.agentdb.executeQuery('commissions_detail', f),
+        ]);
+
+        const k = kpi.rows[0] || {};
+        document.getElementById('kpis').innerHTML = g.kpiRow([
+          { label:'Total commissions', value: fmt(k.total) },
+          { label:'À payer', value: fmt(k.a_payer), accent: Number(k.a_payer)>0?'alert':'good', sub: g.fmtInt(k.nb_a_payer)+' lignes' },
+          { label:'Payées', value: fmt(k.payees), accent:'good' },
+          { label:'Déduites', value: fmt(k.deduites), sub:'sur paiements clients' },
+        ]);
+
+        document.getElementById('panels').innerHTML = g.panels([
+          tableCard('Par ambassadeur', 'Volume signé et commission cumulée',
+            [
+              { key:'nom', label:'Ambassadeur' },
+              { key:'taux_commission', label:'Taux', align:'right', render:r=>(r.taux_commission||0)+'%' },
+              { key:'nb_bons', label:'Bons', align:'right' },
+              { key:'base_ttc', label:'Base TTC', align:'right', render:r=>fmt(r.base_ttc) },
+              { key:'total', label:'Total', align:'right', render:r=>fmt(r.total) },
+              { key:'du', label:'Dû', align:'right', render:r=>`<b style="color:${Number(r.du)>0?'var(--warn-600)':'var(--ink-400)'}">${fmt(r.du)}</b>`, html:true },
+            ], parAmb.rows, 'Aucun ambassadeur'),
+          tableCard('Par période (mois)', 'Évolution des commissions',
+            [
+              { key:'mois', label:'Mois' },
+              { key:'nb', label:'Lignes', align:'right' },
+              { key:'total', label:'Total', align:'right', render:r=>fmt(r.total) },
+              { key:'du', label:'Dû', align:'right', render:r=>fmt(r.du) },
+              { key:'paye', label:'Payé', align:'right', render:r=>fmt(r.paye) },
+            ], parPer.rows, 'Aucune période'),
+        ]);
+
+        document.getElementById('detail').innerHTML = tableCard(
+          'Détail des commissions',
+          (det.rows.length||0) + ' ligne(s)',
+          [
+            { key:'periode', label:'Période' },
+            { key:'reference', label:'Bon' },
+            { key:'ambassadeur', label:'Ambassadeur' },
+            { key:'client', label:'Client' },
+            { key:'base_ttc', label:'Base TTC', align:'right', render:r=>fmt(r.base_ttc) },
+            { key:'taux', label:'Taux', align:'right', render:r=>(r.taux||0)+'%' },
+            { key:'montant', label:'Montant', align:'right', render:r=>'<b>'+fmt(r.montant)+'</b>', html:true },
+            { key:'statut', label:'Statut', html:true, render:r=>g.tag(r.statut, statutTone(r.statut)) },
+            { key:'actions', label:'Actions', html:true, render:r=>{
+                if (r.statut==='À payer') return `<button class="action-btn" data-act="payee" data-id="${r.id}">Marquer payée</button><button class="action-btn" data-act="deduite" data-id="${r.id}">Déduire</button>`;
+                if (r.statut==='Payée' || r.statut==='Déduite') return `<button class="action-btn" data-act="reset" data-id="${r.id}">Annuler</button>`;
+                return '';
+              } },
+          ],
+          det.rows, 'Aucune commission pour ces filtres'
+        );
+
+        document.getElementById('detail').querySelectorAll('button.action-btn').forEach(btn=>{
+          btn.addEventListener('click', async ()=>{
+            const id = Number(btn.dataset.id);
+            const act = btn.dataset.act;
+            try {
+              if (act==='payee') await window.agentdb.executeQuery('marquer_payee', { id });
+              else if (act==='deduite') await window.agentdb.executeQuery('marquer_deduite', { id });
+              else if (act==='reset') await window.agentdb.executeQuery('remettre_a_payer', { id });
+              load();
+            } catch (e) { showError(e.message); }
+          });
+        });
+
+        document.getElementById('ts').textContent='Mis à jour: '+new Date().toLocaleTimeString('fr-FR');
+        document.getElementById('loading').style.display='none';
+        document.getElementById('error').style.display='none';
+        document.getElementById('root').style.display='block';
+        console.log('[render] done');
+      } catch (e) { console.error('[error]', e.message); showError(e.message); }
+    }
+
+    async function init(){
+      console.log('[init] starting');
+      try {
+        const amb = await window.agentdb.executeQuery('list_ambassadeurs', {});
+        const sel = document.getElementById('amb');
+        amb.rows.forEach(a => { const o=document.createElement('option'); o.value=a.id; o.textContent=a.nom; sel.appendChild(o); });
+        ['from','to','amb','stat'].forEach(id => document.getElementById(id).addEventListener('change', load));
+        document.getElementById('reset').addEventListener('click', ()=>{
+          ['from','to','amb','stat'].forEach(id => document.getElementById(id).value='');
+          load();
+        });
+        load();
+      } catch (e) { showError(e.message); }
+    }
+    init();
+  </script>
+</body>
+</html>

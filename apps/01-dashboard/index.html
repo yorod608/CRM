@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html data-palette="evergreen" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tableau de Bord NEOFARM</title>
+</head>
+<body>
+  <div id="loading" class="gs-empty" style="min-height:60vh">Chargement du tableau de bord…</div>
+  <div id="error" class="gs-empty" style="display:none;color:var(--danger-500)"></div>
+  <div class="gs-wrap dashboard" id="root" style="display:none">
+    <div class="gs-hero">
+      <div>
+        <div class="t-micro" style="margin-bottom:6px">NEOFARM · Suivi des Bons de Pré-commande</div>
+        <h1 class="t-h1" style="margin:0">Tableau de Bord</h1>
+        <p class="t-body" style="margin:8px 0 0">Vue d'ensemble des bons, paiements, livraisons et performance ambassadeurs.</p>
+      </div>
+      <span class="gs-pill"><span class="dot"></span><span id="ts">—</span></span>
+    </div>
+    <div id="alert-banner" style="display:none;margin-bottom:16px"></div>
+    <div id="kpis"></div>
+    <div id="alerts" style="margin-top:16px"></div>
+    <div id="panels1" style="margin-top:16px"></div>
+    <div id="panels2" style="margin-top:16px"></div>
+    <div id="panels3" style="margin-top:16px"></div>
+  </div>
+  <script>
+    const g = window.gsDash;
+
+    function fmtFCFA(v){ return new Intl.NumberFormat('fr-FR').format(Math.round(Number(v||0))) + ' F'; }
+    function esc(s){ const d=document.createElement('div'); d.textContent=s==null?'':String(s); return d.innerHTML; }
+
+    function showError(msg){
+      document.getElementById('loading').style.display='none';
+      const errEl=document.getElementById('error');
+      errEl.replaceChildren();
+      const text=document.createElement('div'); text.textContent='Erreur: '+msg;
+      const btn=document.createElement('button'); btn.textContent='Réessayer';
+      btn.onclick=()=>{ errEl.style.display='none'; document.getElementById('loading').style.display='block'; load(); };
+      errEl.append(text, btn);
+      errEl.style.display='flex';
+    }
+
+    function tableCard(title, sub, columns, rows, empty){
+      const head = columns.map(c=>'<th style="text-align:'+(c.align||'left')+';padding:8px 10px;font-size:12px;color:var(--ink-500);font-weight:500;border-bottom:1px solid var(--ink-100)">'+esc(c.label)+'</th>').join('');
+      const body = (rows && rows.length) ? rows.map(r=>(
+        '<tr>'+columns.map(c=>{
+          const v=c.render? c.render(r): r[c.key];
+          return '<td style="padding:10px;font-size:13px;border-bottom:1px solid var(--ink-50);text-align:'+(c.align||'left')+'">'+(c.html? v : esc(v==null?'':v))+'</td>';
+        }).join('')+'</tr>'
+      )).join('') : '<tr><td colspan="'+columns.length+'" style="padding:20px;text-align:center;color:var(--ink-400);font-size:13px">'+esc(empty||'Aucune donnée')+'</td></tr>';
+      return '<div class="gs-card"><div style="padding:16px 16px 8px"><div class="t-h3" style="margin:0">'+esc(title)+'</div>'+(sub?'<div class="t-small" style="color:var(--ink-500);margin-top:4px">'+esc(sub)+'</div>':'')+'</div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table></div></div>';
+    }
+
+    function statutTone(s){
+      const m={ 'Livrée':'success','Livré':'success','Payé':'success','Confirmé':'brand',
+                'Planifiée':'neutral','En cours':'warn','En attente':'warn','Reportée':'warn',
+                'Annulée':'danger','Annulé':'danger' };
+      return m[s] || 'neutral';
+    }
+
+    async function load(){
+      try {
+        const [kpiR, regionR, cultureR, ambR, bonsR, livR, payR, alPayR, alLivR] = await Promise.all([
+          window.agentdb.executeQuery('kpis', {}),
+          window.agentdb.executeQuery('par_region', {}),
+          window.agentdb.executeQuery('par_culture', {}),
+          window.agentdb.executeQuery('par_ambassadeur', {}),
+          window.agentdb.executeQuery('bons_recents', {}),
+          window.agentdb.executeQuery('livraisons_prochaines', {}),
+          window.agentdb.executeQuery('paiements_attente', {}),
+          window.agentdb.executeQuery('alertes_paiements', {}),
+          window.agentdb.executeQuery('alertes_livraisons', {}),
+        ]);
+
+        const k = kpiR.rows[0] || {};
+        console.log('[data] KPIs', k);
+
+        // Bannière d'alertes globale
+        const nbAlertes = Number(k.paiements_retard||0) + Number(k.livraisons_retard||0);
+        const banner = document.getElementById('alert-banner');
+        if (nbAlertes > 0) {
+          banner.innerHTML = '<div style="background:#fef3c7;border:1px solid #f59e0b;border-left:4px solid #d97706;border-radius:8px;padding:14px 18px;display:flex;gap:14px;align-items:center"><div style="font-size:22px">⚠</div><div style="flex:1"><div style="font-weight:600;color:#92400e;font-size:14px">'+nbAlertes+' alerte(s) en cours</div><div style="font-size:13px;color:#78350f;margin-top:2px">'+
+            (Number(k.paiements_retard)>0 ? g.fmtInt(k.paiements_retard)+' paiement(s) en retard ('+fmtFCFA(k.montant_retard)+')' : '') +
+            (Number(k.paiements_retard)>0 && Number(k.livraisons_retard)>0 ? ' · ' : '') +
+            (Number(k.livraisons_retard)>0 ? g.fmtInt(k.livraisons_retard)+' livraison(s) en retard' : '') +
+            '</div></div></div>';
+          banner.style.display='block';
+        } else {
+          banner.style.display='none';
+        }
+
+        document.getElementById('kpis').innerHTML = g.kpiRow([
+          { label:'Total TTC', value: fmtFCFA(k.total_ttc), sub: g.fmtInt(k.nb_bons)+' bons' },
+          { label:'Encaissé', value: fmtFCFA(k.total_encaisse), accent:'good' },
+          { label:'Reste à encaisser', value: fmtFCFA(k.total_du), accent: Number(k.total_du)>0?'alert':'good',
+            sub: 'Acomptes en attente: '+fmtFCFA(k.acomptes_attente) },
+          { label:'Paiements en retard', value: g.fmtInt(k.paiements_retard),
+            accent: Number(k.paiements_retard)>0?'alert':'good',
+            sub: Number(k.paiements_retard)>0 ? fmtFCFA(k.montant_retard) : 'À jour' },
+          { label:'Livraisons en retard', value: g.fmtInt(k.livraisons_retard),
+            accent: Number(k.livraisons_retard)>0?'alert':'good',
+            sub: g.fmtInt(k.livraisons_attente)+' à venir' },
+          { label:'Commissions dues', value: fmtFCFA(k.commissions_dues),
+            accent: Number(k.commissions_dues)>0?'alert':'good',
+            sub: g.fmtInt(k.nb_ambassadeurs)+' ambassadeurs' },
+        ]);
+
+        // Tables d'alertes
+        const retardTone = j => j >= 7 ? 'danger' : 'warn';
+        document.getElementById('alerts').innerHTML = g.panels([
+          tableCard('⚠ Paiements en retard', 'Échéance dépassée', [
+            { key:'reference', label:'Bon' },
+            { key:'client', label:'Client' },
+            { key:'type_paiement', label:'Type' },
+            { key:'montant', label:'Montant', align:'right', render:r=>fmtFCFA(r.montant) },
+            { key:'echeance', label:'Échéance', render:r=> r.echeance ? new Date(r.echeance).toLocaleDateString('fr-FR') : '—' },
+            { key:'jours_retard', label:'Retard', html:true, render:r=>g.tag('+'+r.jours_retard+' j', retardTone(Number(r.jours_retard))) },
+          ], alPayR.rows, 'Aucun paiement en retard'),
+          tableCard('⚠ Livraisons en retard', 'Date prévue dépassée', [
+            { key:'reference', label:'Bon' },
+            { key:'client', label:'Client' },
+            { key:'lieu_livraison', label:'Lieu' },
+            { key:'date_prevue', label:'Date prévue', render:r=> r.date_prevue ? new Date(r.date_prevue).toLocaleDateString('fr-FR') : '—' },
+            { key:'jours_retard', label:'Retard', html:true, render:r=>g.tag('+'+r.jours_retard+' j', retardTone(Number(r.jours_retard))) },
+          ], alLivR.rows, 'Aucune livraison en retard'),
+        ]);
+
+        // Panneaux Région + Culture
+        document.getElementById('panels1').innerHTML = g.panels([
+          g.barCard({ title:'Bons par Région', sub:'Montant TTC',
+            rows: regionR.rows.map(r=>({ label:r.label||'—', value:Number(r.total_ttc) })),
+            xFmt: v => fmtFCFA(v) }),
+          g.donutCard({ title:'Répartition par Culture', sub:'Nombre de bons',
+            rows: cultureR.rows.map(r=>({ label:r.label||'—', value:Number(r.nb_bons) })) }),
+        ]);
+
+        // Performance ambassadeurs (table) + Bons récents (table)
+        document.getElementById('panels2').innerHTML = g.panels([
+          tableCard('Performance Ambassadeurs', 'Volume et commission estimée',
+            [
+              { key:'label', label:'Ambassadeur' },
+              { key:'nb_bons', label:'Bons', align:'right' },
+              { key:'total_ttc', label:'TTC', align:'right', render:r=>fmtFCFA(r.total_ttc) },
+              { key:'commission_estimee', label:'Commission', align:'right', render:r=>fmtFCFA(r.commission_estimee) },
+            ], ambR.rows, 'Aucun ambassadeur'),
+          tableCard('Paiements en attente', 'Acomptes et soldes à recouvrer',
+            [
+              { key:'reference', label:'Bon' },
+              { key:'client', label:'Client' },
+              { key:'type_paiement', label:'Type' },
+              { key:'montant', label:'Montant', align:'right', render:r=>fmtFCFA(r.montant) },
+              { key:'statut', label:'Statut', html:true, render:r=>g.tag(r.statut, statutTone(r.statut)) },
+            ], payR.rows, 'Aucun paiement en attente'),
+        ]);
+
+        // Bons récents + Livraisons à venir
+        document.getElementById('panels3').innerHTML = g.panels([
+          tableCard('Bons récents', 'Derniers bons signés',
+            [
+              { key:'reference', label:'Référence' },
+              { key:'client', label:'Client' },
+              { key:'region', label:'Région' },
+              { key:'type_culture', label:'Culture' },
+              { key:'quantite_sacs', label:'Sacs', align:'right' },
+              { key:'total_ttc', label:'TTC', align:'right', render:r=>fmtFCFA(r.total_ttc) },
+              { key:'statut', label:'Statut', html:true, render:r=>g.tag(r.statut, statutTone(r.statut)) },
+            ], bonsR.rows, 'Aucun bon'),
+          tableCard('Livraisons à venir', 'Planifiées / En cours / Reportées',
+            [
+              { key:'reference', label:'Bon' },
+              { key:'client', label:'Client' },
+              { key:'lieu_livraison', label:'Lieu' },
+              { key:'date_prevue', label:'Date prévue', render:r=> r.date_prevue ? new Date(r.date_prevue).toLocaleDateString('fr-FR') : '—' },
+              { key:'statut', label:'Statut', html:true, render:r=>g.tag(r.statut, statutTone(r.statut)) },
+            ], livR.rows, 'Aucune livraison à venir'),
+        ]);
+
+        document.getElementById('ts').textContent='Mis à jour: '+new Date().toLocaleTimeString('fr-FR');
+        document.getElementById('loading').style.display='none';
+        document.getElementById('error').style.display='none';
+        document.getElementById('root').style.display='block';
+        console.log('[render] done');
+      } catch (e) {
+        console.error('[error]', e.message);
+        showError(e.message);
+      }
+    }
+
+    let timer=null;
+    function go(){ if(timer) clearInterval(timer); load(); timer=setInterval(load,60000); }
+    document.addEventListener('visibilitychange', ()=>{ document.hidden ? (clearInterval(timer), timer=null) : go(); });
+    go();
+  </script>
+</body>
+</html>
